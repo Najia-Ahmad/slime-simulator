@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Slime Simulator Lab — Interactive Chalkboard Studio</title>
+  <meta name="description" content="An interactive 3D slime simulator with realistic soft-body physics, procedural sound FX, texture presets, Iceberg Slime crust, and 3D charms.">
+  
+  <!-- Google Fonts: Goudy Bookletter 1911 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Goudy+Bookletter+1911&display=swap" rel="stylesheet">
+  
+  <!-- Three.js + OrbitControls + SimplexNoise via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/simplex-noise/2.4.0/simplex-noise.min.js"></script>
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-kawaii">
+  <!-- 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Interactive Overlay Hints -->
+  <div class="interaction-prompt" id="interaction-prompt">
+    <div class="prompt-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2v20M2 12h20M7 7l10 10M7 17L17 7"/>
+      </svg>
+    </div>
+    <span>Click &amp; Drag Slime to Poke, Crunch &amp; Stretch</span>
+  </div>
+
+  <!-- Top Action Bar -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="slime-logo-icon"></div>
+      <h1>SlimeLab 3D</h1>
+      <span class="badge">v3.5 Studio</span>
+    </div>
+    
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-sound" title="Toggle Sound FX" aria-label="Toggle Sound">
+        <svg class="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        </svg>
+        <svg class="icon-sound-off hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        </svg>
+      </button>
+
+      <button class="icon-btn" id="btn-flatten-slime" title="Flatten Slime Surface" aria-label="Flatten Slime">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"></path>
+        </svg>
+      </button>
+
+      <button class="icon-btn" id="btn-snapshot" title="Take HD Photo" aria-label="Take Photo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <circle cx="12" cy="13" r="4"></circle>
+        </svg>
+      </button>
+
+      <button class="btn-primary" id="btn-randomize">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 3 21 3 21 8"></polyline>
+          <line x1="4" y1="20" x2="21" y2="3"></line>
+          <polyline points="21 16 21 21 16 21"></polyline>
+          <line x1="15" y1="15" x2="21" y2="21"></line>
+        </svg>
+        <span>Randomize</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sidebar Control Panel -->
+  <aside class="control-panel" id="control-panel">
+    <div class="panel-header">
+      <h2>Customizer</h2>
+      <button class="panel-toggle-btn" id="btn-toggle-panel" aria-label="Toggle Panel">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Panel Navigation Tabs -->
+    <nav class="panel-tabs" aria-label="Customizer tabs">
+      <button class="tab-btn active" data-tab="tab-presets">Presets</button>
+      <button class="tab-btn" data-tab="tab-materials">Material</button>
+      <button class="tab-btn" data-tab="tab-physics">Physics</button>
+      <button class="tab-btn" data-tab="tab-audio">ASMR</button>
+      <button class="tab-btn" data-tab="tab-charms">Charms</button>
+      <button class="tab-btn" data-tab="tab-env">Env</button>
+    </nav>
+
+    <!-- Tab Contents -->
+    <div class="tab-contents">
+      <!-- TAB 1: PRESETS -->
+      <section class="tab-pane active" id="tab-presets">
+        <div class="section-title">Texture Presets</div>
+        <div class="presets-grid" id="presets-grid">
+          <button class="preset-card" data-preset="iceberg">
+            <div class="preset-swatch iceberg-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Crush Iceberg 🧊</span>
+              <span class="preset-desc">Crusty Top Layer Snap</span>
+            </div>
+          </button>
+
+          <button class="preset-card" data-preset="fluffy">
+            <div class="preset-swatch fluffy-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Cloud Fluffy</span>
+              <span class="preset-desc">Instant Snow Pulled Fluff</span>
+            </div>
+          </button>
+
+          <button class="preset-card active" data-preset="jelly">
+            <div class="preset-swatch jelly-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Classic Jelly</span>
+              <span class="preset-desc">Glossy Squishy Gel</span>
+            </div>
+          </button>
+
+          <button class="preset-card" data-preset="galaxy">
+            <div class="preset-swatch galaxy-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Glitter Galaxy</span>
+              <span class="preset-desc">Sparkling Cosmic Dust</span>
+            </div>
+          </button>
+
+          <button class="preset-card" data-preset="butter">
+            <div class="preset-swatch butter-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Soft Butter</span>
+              <span class="preset-desc">Smooth &amp; Matte Paste</span>
+            </div>
+          </button>
+
+          <button class="preset-card" data-preset="crystal">
+            <div class="preset-swatch crystal-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Glass Crystal</span>
+              <span class="preset-desc">Pure Refractive Liquid</span>
+            </div>
+          </button>
+
+          <button class="preset-card" data-preset="lava">
+            <div class="preset-swatch lava-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Neon Lava</span>
+              <span class="preset-desc">Emissive Molten Core</span>
+            </div>
+          </button>
+
+          <button class="preset-card" data-preset="gold">
+            <div class="preset-swatch gold-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Liquid Gold</span>
+              <span class="preset-desc">Metallic Foil Sheen</span>
+            </div>
+          </button>
+
+          <button class="preset-card" data-preset="void">
+            <div class="preset-swatch void-swatch"></div>
+            <div class="preset-info">
+              <span class="preset-name">Magnetic Void</span>
+              <span class="preset-desc">Ferrofluid Wet Spikes</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: MATERIAL & COLORS -->
+      <section class="tab-pane" id="tab-materials">
+        <div class="section-title">Color Palette</div>
+        
+        <div class="control-group">
+          <label for="color-main">Primary Slime Color</label>
+          <div class="color-picker-wrapper">
+            <input type="color" id="color-main" value="#ffb7c5">
+            <span class="color-val" id="val-color-main">#FFB7C5</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="color-glow">Emissive / Secondary Glow</label>
+          <div class="color-picker-wrapper">
+            <input type="color" id="color-glow" value="#f472b6">
+            <span class="color-val" id="val-color-glow">#F472B6</span>
+          </div>
+        </div>
+
+        <div class="section-title">Surface Optics</div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-roughness">Roughness (Matte vs Gloss)</label>
+            <span class="val-badge" id="val-roughness">0.12</span>
+          </div>
+          <input type="range" id="input-roughness" min="0" max="1" step="0.02" value="0.12">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-metalness">Metalness (Shiny Foil)</label>
+            <span class="val-badge" id="val-metalness">0.05</span>
+          </div>
+          <input type="range" id="input-metalness" min="0" max="1" step="0.02" value="0.05">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-transmission">Transparency (Glassiness)</label>
+            <span class="val-badge" id="val-transmission">0.25</span>
+          </div>
+          <input type="range" id="input-transmission" min="0" max="1" step="0.02" value="0.25">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-ior">Refraction Index (IOR)</label>
+            <span class="val-badge" id="val-ior">1.35</span>
+          </div>
+          <input type="range" id="input-ior" min="1.0" max="2.3" step="0.05" value="1.35">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-emissive">Emissive Intensity</label>
+            <span class="val-badge" id="val-emissive">0.20</span>
+          </div>
+          <input type="range" id="input-emissive" min="0" max="2" step="0.05" value="0.20">
+        </div>
+
+        <div class="section-title">Glitter &amp; Inclusions</div>
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-glitter-count">Glitter Particle Density</label>
+            <span class="val-badge" id="val-glitter-count">300</span>
+          </div>
+          <input type="range" id="input-glitter-count" min="0" max="1200" step="50" value="300">
+        </div>
+
+        <div class="control-group">
+          <label for="color-glitter">Glitter Sparkle Color</label>
+          <div class="color-picker-wrapper">
+            <input type="color" id="color-glitter" value="#ffffff">
+            <span class="color-val" id="val-color-glitter">#FFFFFF</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PHYSICS & INTERACTION -->
+      <section class="tab-pane" id="tab-physics">
+        <div class="section-title">Soft Body Physics</div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-viscosity">Viscosity (Firmness)</label>
+            <span class="val-badge" id="val-viscosity">0.55</span>
+          </div>
+          <input type="range" id="input-viscosity" min="0.05" max="1.0" step="0.05" value="0.55">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-elasticity">Elasticity (Bounciness)</label>
+            <span class="val-badge" id="val-elasticity">0.50</span>
+          </div>
+          <input type="range" id="input-elasticity" min="0.1" max="1.0" step="0.05" value="0.50">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-noise">Organic Surface Jiggle</label>
+            <span class="val-badge" id="val-noise">0.14</span>
+          </div>
+          <input type="range" id="input-noise" min="0" max="1" step="0.05" value="0.14">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-pull-force">Cursor Pull Strength</label>
+            <span class="val-badge" id="val-pull-force">2.20</span>
+          </div>
+          <input type="range" id="input-pull-force" min="0.2" max="2.5" step="0.1" value="2.20">
+        </div>
+
+        <div class="section-title">Interactive Mode</div>
+        <div class="radio-buttons">
+          <label class="radio-btn active">
+            <input type="radio" name="mode-interaction" value="stretch" checked>
+            <span>Poke &amp; Stretch</span>
+          </label>
+          <label class="radio-btn">
+            <input type="radio" name="mode-interaction" value="swirl">
+            <span>Swirl Vortex</span>
+          </label>
+          <label class="radio-btn">
+            <input type="radio" name="mode-interaction" value="bubbles">
+            <span>Pop Bubbles</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- TAB 4: ASMR SOUNDBOARD & HAPTICS -->
+      <section class="tab-pane" id="tab-audio">
+        <div class="section-title">ASMR Audio Mixer</div>
+
+        <div class="control-group">
+          <label class="radio-btn active">
+            <input type="checkbox" id="chk-spatial-audio" checked>
+            <span>3D Spatial Stereo Panning (Ear Panning)</span>
+          </label>
+        </div>
+
+        <div class="control-group">
+          <label class="radio-btn active">
+            <input type="checkbox" id="chk-haptic-touch" checked>
+            <span>Tactile Mobile Haptics (Vibrations)</span>
+          </label>
+        </div>
+
+        <div class="section-title">Sound Layers</div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-subbass-vol">Sub-Bass Poke Punch</label>
+            <span class="val-badge" id="val-subbass-vol">0.85</span>
+          </div>
+          <input type="range" id="input-subbass-vol" min="0" max="1.5" step="0.05" value="0.85">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-suction-vol">Wet Suction Drag Sweeps</label>
+            <span class="val-badge" id="val-suction-vol">0.60</span>
+          </div>
+          <input type="range" id="input-suction-vol" min="0" max="1.5" step="0.05" value="0.60">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-bubble-vol">Bubble Pop Crackle Density</label>
+            <span class="val-badge" id="val-bubble-vol">0.65</span>
+          </div>
+          <input type="range" id="input-bubble-vol" min="0" max="1.5" step="0.05" value="0.65">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-bubble-pitch">Bubble Pop Pitch Shift</label>
+            <span class="val-badge" id="val-bubble-pitch">0.45</span>
+          </div>
+          <input type="range" id="input-bubble-pitch" min="0.2" max="1.5" step="0.05" value="0.45">
+        </div>
+
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-snow-vol">Cloud Snow Rustle Fluff</label>
+            <span class="val-badge" id="val-snow-vol">0.70</span>
+          </div>
+          <input type="range" id="input-snow-vol" min="0" max="1.5" step="0.05" value="0.70">
+        </div>
+      </section>
+
+      <!-- TAB 5: CHARMS & ADD-INS -->
+      <section class="tab-pane" id="tab-charms">
+        <div class="section-title">Add 3D Charms</div>
+        <p class="tab-desc">Click any charm to drop it directly onto your slime!</p>
+
+        <div class="charms-grid">
+          <button class="charm-card" data-charm="duck">
+            <div class="charm-icon">🦆</div>
+            <span>Rubber Duck</span>
+          </button>
+
+          <button class="charm-card" data-charm="bear">
+            <div class="charm-icon">🧸</div>
+            <span>Gummy Bear</span>
+          </button>
+
+          <button class="charm-card" data-charm="star">
+            <div class="charm-icon">⭐</div>
+            <span>Golden Star</span>
+          </button>
+
+          <button class="charm-card" data-charm="gem">
+            <div class="charm-icon">💎</div>
+            <span>Diamond Gem</span>
+          </button>
+
+          <button class="charm-card" data-charm="pearl">
+            <div class="charm-icon">🔮</div>
+            <span>Magic Pearl</span>
+          </button>
+
+          <button class="charm-card" data-charm="donut">
+            <div class="charm-icon">🍩</div>
+            <span>Sweet Donut</span>
+          </button>
+        </div>
+
+        <div class="charm-actions">
+          <button class="btn-secondary" id="btn-clear-charms">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Remove All Charms</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 6: ENVIRONMENT & LIGHTING -->
+      <section class="tab-pane" id="tab-env">
+        <div class="section-title">Environment Theme</div>
+
+        <div class="env-grid" id="env-grid">
+          <button class="env-card active" data-env="kawaii">
+            <div class="env-preview kawaii-env"></div>
+            <span>Kawaii Studio</span>
+          </button>
+
+          <button class="env-card" data-env="neon">
+            <div class="env-preview neon-env"></div>
+            <span>Neon Cyber</span>
+          </button>
+
+          <button class="env-card" data-env="cosmic">
+            <div class="env-preview cosmic-env"></div>
+            <span>Cosmic Void</span>
+          </button>
+
+          <button class="env-card" data-env="sunset">
+            <div class="env-preview sunset-env"></div>
+            <span>Sunset Glow</span>
+          </button>
+        </div>
+
+        <div class="section-title">Lighting Setup</div>
+        
+        <div class="control-group">
+          <div class="label-row">
+            <label for="input-light-intensity">Light Brightness</label>
+            <span class="val-badge" id="val-light-intensity">1.2</span>
+          </div>
+          <input type="range" id="input-light-intensity" min="0.3" max="2.5" step="0.1" value="1.2">
+        </div>
+
+        <div class="control-group">
+          <label for="color-bg">Background Color</label>
+          <div class="color-picker-wrapper">
+            <input type="color" id="color-bg" value="#180c14">
+            <span class="color-val" id="val-color-bg">#180C14</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Sound Audio Engine Indicator -->
+  <div class="audio-feedback" id="audio-feedback">
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
